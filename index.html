@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recipe Book & Shopping List</title>
+
+    <!-- 1. Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" xintegrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    
+    <!-- 2. Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <!-- 3. Custom Styling & Font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f8f9fa;
+        }
+
+        .navbar-brand {
+            font-weight: 700;
+        }
+
+        .carousel-item img {
+            height: 350px;
+            object-fit: cover;
+            filter: brightness(0.7);
+        }
+        
+        .carousel-caption {
+            background: linear-gradient(to top, rgba(0,0,0,0.7), rgba(0,0,0,0));
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding-bottom: 2rem;
+        }
+
+        .spice-indicator {
+            color: #dc3545; /* Bootstrap's 'danger' red */
+        }
+        
+        .shopping-list-container {
+            position: sticky;
+            top: 2rem;
+            max-height: calc(100vh - 4rem);
+            overflow-y: auto;
+        }
+        
+        .list-group-item .form-check-input:checked + .form-check-label {
+            text-decoration: line-through;
+            opacity: 0.6;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. Navbar (for culture filtering) -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#"><i class="bi bi-book-half"></i> My Recipe Book</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#cultureNavbar">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="cultureNavbar">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0" id="culture-nav-links">
+                    <!-- Nav links will be injected here by JavaScript -->
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 2. Featured Slideshow (Bootstrap Carousel) -->
+    <div class="container-fluid p-0 mb-4">
+        <div id="recipeCarousel" class="carousel slide" data-bs-ride="carousel">
+            <div class="carousel-inner" id="carousel-inner-container">
+                <!-- Slides will be injected here -->
+            </div>
+            <button class="carousel-control-prev" type="button" data-bs-target="#recipeCarousel" data-bs-slide="prev">
+                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                <span class="visually-hidden">Previous</span>
+            </button>
+            <button class="carousel-control-next" type="button" data-bs-target="#recipeCarousel" data-bs-slide="next">
+                <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                <span class="visually-hidden">Next</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 3. Main Content Area (Bootstrap Grid) -->
+    <div class="container-fluid">
+        <div class="row gx-4">
+
+            <!-- Left Column: Recipes -->
+            <div class="col-lg-8">
+                <h2 id="recipe-list-title" class="mb-3">All Recipes</h2>
+                <div id="recipes-container">
+                    <!-- Recipe cards will be injected here -->
+                </div>
+            </div>
+
+            <!-- Right Column: Shopping List -->
+            <div class="col-lg-4">
+                <div class="shopping-list-container p-3 bg-white rounded shadow-sm border">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h4 mb-0"><i class="bi bi-cart3"></i> Shopping List</h2>
+                        <button class="btn btn-outline-danger btn-sm" onclick="clearShoppingList()">
+                            <i class="bi bi-trash"></i> Clear All
+                        </button>
+                    </div>
+                    <ul class="list-group" id="shopping-list">
+                        <!-- Shopping list items will be injected here -->
+                    </ul>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- 4. Bootstrap Modal (for notifications) -->
+    <div class="modal fade" id="notificationModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title" id="notificationModalTitle"><i class="bi bi-check-circle-fill"></i> Success</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="notificationModalBody">
+                    Ingredients added to your shopping list!
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">OK</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- 5. Bootstrap JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" xintegrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+
+    <!-- 6. Application JavaScript -->
+    <script>
+        // --- 1. GLOBAL VARIABLES & LOCALSTORAGE HELPERS ---
+        
+        let allRecipes = []; // Will hold recipes from localStorage
+        let shoppingList = new Map(); // Will hold shopping list items
+        let notificationModal; // Will hold the Bootstrap Modal instance
+
+        // Helper to get data from localStorage
+        function getStorage(key) {
+            return JSON.parse(localStorage.getItem(key));
+        }
+
+        // Helper to save data to localStorage
+        function setStorage(key, value) {
+            localStorage.setItem(key, JSON.stringify(value));
+        }
+
+        // --- 2. DATABASE INITIALIZATION ---
+
+        const defaultRecipes = [
+            {
+                id: 'r1',
+                name: "Spaghetti Carbonara",
+                culture: "Italian",
+                img: "https://placehold.co/800x350/a69f82/333?text=Spaghetti+Carbonara",
+                ingredients: [
+                    { item: "Spaghetti", quantity: "200g" },
+                    { item: "Guanciale or Pancetta", quantity: "100g" },
+                    { item: "Large Eggs", quantity: "2" },
+                    { item: "Pecorino Romano Cheese", quantity: "50g" },
+                    { item: "Black Pepper", quantity: "to taste" }
+                ],
+                instructions: "1. Cook spaghetti. 2. Fry guanciale. 3. Mix eggs and cheese. 4. Combine everything.",
+                spiceLevel: 1 // 0=none, 1=mild, 2=medium, 3=hot
+            },
+            {
+                id: 'r2',
+                name: "Margherita Pizza",
+                culture: "Italian",
+                img: "https://placehold.co/800x350/e07a5f/333?text=Margherita+Pizza",
+                ingredients: [
+                    { item: "Pizza Dough", quantity: "1 ball" },
+                    { item: "Canned Tomatoes", quantity: "400g" },
+                    { item: "Fresh Mozzarella", quantity: "125g" },
+                    { item: "Fresh Basil", quantity: "1 bunch" },
+                    { item: "Olive Oil", quantity: "2 tbsp" }
+                ],
+                instructions: "1. Preheat oven. 2. Stretch dough. 3. Add toppings. 4. Bake until golden.",
+                spiceLevel: 0
+            },
+            {
+                id: 'r3',
+                name: "Guacamole",
+                culture: "Mexican",
+                img: "https://placehold.co/800x350/81b29a/333?text=Guacamole",
+                ingredients: [
+                    { item: "Avocados", quantity: "3" },
+                    { item: "Lime", quantity: "1" },
+                    { item: "Cilantro", quantity: "1/2 cup" },
+                    { item: "Red Onion", quantity: "1/4 cup" },
+                    { item: "Jalapeño", quantity: "1" }
+                ],
+                instructions: "1. Mash avocados. 2. Mix in chopped onion, cilantro, and jalapeño. 3. Squeeze in lime juice and season.",
+                spiceLevel: 2
+            }
+        ];
+        
+        // These will be in the slideshow.
+        const featuredRecipeIds = ['r1', 'r3'];
+
+        function initializeDatabase() {
+            const db = getStorage("recipeDB");
+            if (!db) {
+                // If no recipes are in localStorage, add the defaults
+                setStorage("recipeDB", defaultRecipes);
+                allRecipes = defaultRecipes;
+            } else {
+                // Load existing recipes
+                allRecipes = db;
+            }
+
+            const list = getStorage("shoppingListDB");
+            if (list) {
+                // Load existing shopping list
+                shoppingList = new Map(list.map(item => [item.item, { quantity: item.quantity, checked: item.checked }]));
+            }
+        }
+
+        // --- 3. UTILITY FUNCTIONS ---
+
+        function getSpiceIndicator(level) {
+            if (level === 0) return '';
+            let chilis = '';
+            for (let i = 0; i < level; i++) {
+                chilis += '<i class="bi bi-fire"></i> ';
+            }
+            return `<span class="spice-indicator" title="Spice Level: ${level}">${chilis}</span>`;
+        }
+
+        function showAlert(message) {
+            document.getElementById('notificationModalBody').textContent = message;
+            notificationModal.show();
+        }
+
+        // --- 4. RENDERING FUNCTIONS (Building the UI) ---
+
+        function renderNavBar() {
+            const navContainer = document.getElementById('culture-nav-links');
+            navContainer.innerHTML = ''; // Clear old links
+
+            // Add an "All" button
+            navContainer.innerHTML += `
+                <li class="nav-item">
+                    <a class="nav-link active" href="#" onclick="renderRecipes('all', this)">All Recipes</a>
+                </li>
+            `;
+
+            // Get unique cultures from the recipe data
+            const cultures = [...new Set(allRecipes.map(recipe => recipe.culture))];
+            
+            cultures.forEach(culture => {
+                navContainer.innerHTML += `
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" onclick="renderRecipes('${culture}', this)">${culture}</a>
+                    </li>
+                `;
+            });
+        }
+
+        function renderSlideshow() {
+            const carouselContainer = document.getElementById('carousel-inner-container');
+            carouselContainer.innerHTML = '';
+            
+            const featuredRecipes = allRecipes.filter(r => featuredRecipeIds.includes(r.id));
+            
+            featuredRecipes.forEach((recipe, index) => {
+                carouselContainer.innerHTML += `
+                    <div class="carousel-item ${index === 0 ? 'active' : ''}" data-bs-interval="5000">
+                        <img src="${recipe.img}" class="d-block w-100" alt="${recipe.name}">
+                        <div class="carousel-caption d-none d-md-block">
+                            <h5>${recipe.name} ${getSpiceIndicator(recipe.spiceLevel)}</h5>
+                            <p>${recipe.culture} Cuisine</p>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function renderRecipes(culture, navElement = null) {
+            const recipeContainer = document.getElementById('recipes-container');
+            recipeContainer.innerHTML = ''; // Clear old recipes
+            
+            // Set title
+            document.getElementById('recipe-list-title').textContent = culture === 'all' ? "All Recipes" : `${culture} Recipes`;
+
+            // Set active link in nav
+            document.querySelectorAll('#culture-nav-links .nav-link').forEach(link => link.classList.remove('active'));
+            if (navElement) {
+                navElement.classList.add('active');
+            } else {
+                document.querySelector('#culture-nav-links .nav-link').classList.add('active'); // Default to "All"
+            }
+
+            // Filter recipes
+            const recipesToDisplay = (culture === 'all') 
+                ? allRecipes 
+                : allRecipes.filter(recipe => recipe.culture === culture);
+
+            if (recipesToDisplay.length === 0) {
+                recipeContainer.innerHTML = '<p class="text-muted">No recipes found for this category.</p>';
+                return;
+            }
+
+            // Create a Bootstrap card for each recipe
+            recipesToDisplay.forEach(recipe => {
+                const ingredientsHtml = recipe.ingredients.map(ing => 
+                    `<li class="list-group-item list-group-item-light py-1 px-2 border-0">${ing.quantity} ${ing.item}</li>`
+                ).join('');
+
+                recipeContainer.innerHTML += `
+                    <div class="card mb-4 shadow-sm">
+                        <div class="card-body">
+                            <h3 class="card-title d-flex justify-content-between">
+                                ${recipe.name}
+                                ${getSpiceIndicator(recipe.spiceLevel)}
+                            </h3>
+                            <h6 class="card-subtitle mb-3 text-muted">${recipe.culture}</h6>
+                            <div class="row">
+                                <div class="col-md-5">
+                                    <h5 class="h6">Ingredients</h5>
+                                    <ul class="list-group list-group-flush small mb-3">
+                                        ${ingredientsHtml}
+                                    </ul>
+                                </div>
+                                <div class="col-md-7">
+                                    <h5 class="h6">Instructions</h5>
+                                    <p class="card-text small">${recipe.instructions}</p>
+                                </div>
+                            </div>
+                            <button class="btn btn-success mt-3" onclick="addIngredientsToList('${recipe.id}')">
+                                <i class="bi bi-plus-circle-fill"></i> Add to Shopping List
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function renderShoppingList() {
+            const listContainer = document.getElementById('shopping-list');
+            listContainer.innerHTML = '';
+            
+            // 1. Save the current list to localStorage
+            const listToSave = Array.from(shoppingList.entries()).map(([item, details]) => ({
+                item: item,
+                quantity: details.quantity,
+                checked: details.checked
+            }));
+            setStorage("shoppingListDB", listToSave);
+
+            // 2. Render the list to the UI
+            if (shoppingList.size === 0) {
+                listContainer.innerHTML = '<li class="list-group-item border-0 text-muted fst-italic">Your list is empty.</li>';
+                return;
+            }
+
+            let i = 0;
+            shoppingList.forEach((details, item) => {
+                const uniqueId = `item-${i++}`;
+                listContainer.innerHTML += `
+                    <li class="list-group-item border-start-0 border-end-0 border-top-0">
+                        <input class="form-check-input me-2" type="checkbox" id="${uniqueId}" 
+                               ${details.checked ? 'checked' : ''} 
+                               onchange="toggleShoppingListItem('${item}')">
+                        <label class="form-check-label" for="${uniqueId}">
+                            <strong>${details.quantity}</strong> ${item}
+                        </label>
+                    </li>
+                `;
+            });
+        }
+
+        // --- 5. INTERACTIVE FUNCTIONS ---
+
+        function addIngredientsToList(recipeId) {
+            const recipe = allRecipes.find(r => r.id === recipeId);
+            if (!recipe) return;
+
+            recipe.ingredients.forEach(ing => {
+                // This is a simple "add" - a more complex app would aggregate quantities
+                if (!shoppingList.has(ing.item)) {
+                    shoppingList.set(ing.item, { quantity: ing.quantity, checked: false });
+                }
+            });
+
+            renderShoppingList();
+            showAlert(`Ingredients for ${recipe.name} added to your list!`);
+        }
+
+        function toggleShoppingListItem(item) {
+            if (shoppingList.has(item)) {
+                const details = shoppingList.get(item);
+                details.checked = !details.checked;
+                shoppingList.set(item, details);
+                renderShoppingList(); // Re-render and save
+            }
+        }
+
+        function clearShoppingList() {
+            if (confirm("Are you sure you want to clear the entire shopping list?")) {
+                shoppingList.clear();
+                renderShoppingList(); // Re-render and save
+            }
+        }
+
+        // --- 6. PAGE INITIALIZATION ---
+        
+        // This is the main function that runs when the page is loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            // Get the Bootstrap modal instance
+            notificationModal = new bootstrap.Modal(document.getElementById('notificationModal'));
+            
+            // Set up the app
+            initializeDatabase();
+            renderNavBar();
+            renderSlideshow();
+            renderRecipes('all', document.querySelector('#culture-nav-links .nav-link'));
+            renderShoppingList();
+        });
+
+    </script>
+
+</body>
+</html>
